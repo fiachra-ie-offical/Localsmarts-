@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Local Smarts</title>
+    <link rel="icon" type="image/x-icon" href="static/favicon.ico">
+    <link rel="stylesheet" href="static/styles.css">
+</head>
+<body>
+    <header>
+        <h1>Welcome to Local Smarts</h1>
+    </header>
+    <main>
+        <button class="button" onclick="talkToAnna()">Talk</button>
+    </main>
+    <script>
+        // Work out simple arithmetic questions such as "What is 5 + 3?"
+        function calculateSum(message) {
+            const normalized = message.toLowerCase()
+                .replace(/\bplus\b/g, "+")
+                .replace(/\bminus\b/g, "-")
+                .replace(/\b(times|multiplied by)\b/g, "*")
+                .replace(/\b(divided by)\b/g, "/")
+                .replace(/[×]/g, "*")
+                .replace(/[÷]/g, "/");
+
+            const match = normalized.match(
+                /(-?\d+(?:\.\d+)?)\s*([+\-*/])\s*(-?\d+(?:\.\d+)?)/
+            );
+
+            if (!match) return null;
+
+            const first = Number(match[1]);
+            const operator = match[2];
+            const second = Number(match[3]);
+
+            switch (operator) {
+                case "+": return first + second;
+                case "-": return first - second;
+                case "*": return first * second;
+                case "/":
+                    return second === 0 ? "You cannot divide by zero!" : first / second;
+                default: return null;
+            }
+        }
+
+        let annaPrompts = [];
+
+        // Load Anna's question-and-answer list from prompts.json.
+        async function loadAnnaPrompts() {
+            try {
+                const response = await fetch("prompts.json");
+                if (!response.ok) throw new Error("Could not load prompts.json");
+                const data = await response.json();
+                annaPrompts = Array.isArray(data.prompts) ? data.prompts : [];
+            } catch (error) {
+                console.error(error);
+                window.alert("Anna couldn't load prompts.json. Keep it in the same folder as index.html and open the page using a local web server.");
+            }
+        }
+
+        // Work out simple sums, including word operators.
+        function calculateSum(message) {
+            const normalized = message.toLowerCase()
+                .replace(/\bplus\b/g, "+")
+                .replace(/\bminus\b/g, "-")
+                .replace(/\b(times|multiplied by)\b/g, "*")
+                .replace(/\b(divided by)\b/g, "/")
+                .replace(/[×]/g, "*")
+                .replace(/[÷]/g, "/");
+
+            const match = normalized.match(
+                /(-?\d+(?:\.\d+)?)\s*([+\-*/])\s*(-?\d+(?:\.\d+)?)/
+            );
+            if (!match) return null;
+
+            const first = Number(match[1]);
+            const second = Number(match[3]);
+
+            switch (match[2]) {
+                case "+": return first + second;
+                case "-": return first - second;
+                case "*": return first * second;
+                case "/":
+                    return second === 0 ? "You cannot divide by zero!" : first / second;
+                default: return null;
+            }
+        }
+
+        async function talkToAnna() {
+            if (annaPrompts.length === 0) {
+                await loadAnnaPrompts();
+            }
+
+            const message = window.prompt("Ready to help. What would you like to ask?");
+            if (message === null || message.trim() === "") return;
+
+            const cleanedMessage = message.trim().toLowerCase();
+
+            const sumAnswer = calculateSum(message);
+            if (sumAnswer !== null) {
+                window.alert("The answer is " + sumAnswer);
+                return;
+            }
+
+            if (cleanedMessage.includes("remind me to")) {
+                localStorage.setItem("reminder", message);
+                window.alert("Reminder set: " + message);
+                return;
+            }
+
+            if (cleanedMessage === "what is my reminder?") {
+                const reminder = localStorage.getItem("reminder");
+                window.alert(reminder ? "Your reminder is: " + reminder : "You have no reminders set.");
+                return;
+            }
+
+            if (cleanedMessage === "clear my reminder") {
+                localStorage.removeItem("reminder");
+                window.alert("Your reminder has been cleared.");
+                return;
+            }
+
+            const matchedPrompt = annaPrompts.find(item =>
+                item.prompt.trim().toLowerCase() === cleanedMessage
+            );
+
+            if (matchedPrompt) {
+                if (matchedPrompt.action === "date") {
+                    window.alert("Today's date is: " + new Date().toLocaleDateString());
+                } else if (matchedPrompt.action === "time") {
+                    window.alert("The current time is: " + new Date().toLocaleTimeString());
+                } else if (matchedPrompt.response) {
+                    window.alert(matchedPrompt.response);
+                    if (matchedPrompt.followUp && matchedPrompt.url &&
+                        window.confirm(matchedPrompt.followUp)) {
+                        window.open(matchedPrompt.url, "_blank");
+                    }
+                }
+                return;
+            }
+
+            window.alert("I'm sorry, I don't understand that question.");
+        }
+
+        // Load the prompt list when the page opens.
+        loadAnnaPrompts();
+    </script>
+    
+</body>
+</html>
